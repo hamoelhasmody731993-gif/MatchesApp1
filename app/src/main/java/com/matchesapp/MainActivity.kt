@@ -23,6 +23,8 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -58,10 +60,13 @@ class MainActivity : ComponentActivity() {
     }
 }
 
-private val Navy = Color(0xFF101B2D)
-private val Panel = Color(0xFF1B2A40)
-private val Green = Color(0xFF20C997)
+private val Navy = Color(0xFF0B1422)
+private val Panel = Color(0xFF17263A)
+private val PanelLight = Color(0xFF20334B)
+private val Gold = Color(0xFFD6AD55)
+private val GoldSoft = Color(0xFFF0D58D)
 private val Muted = Color(0xFF9EACC0)
+private val White = Color(0xFFF7F8FA)
 
 private data class MatchItem(
     val id: Int,
@@ -71,6 +76,7 @@ private data class MatchItem(
     val homeGoals: String,
     val awayGoals: String,
     val time: String,
+    val kickoffOrder: Long,
     val status: String
 )
 
@@ -86,11 +92,7 @@ private object SupabaseApi {
         var refreshToken = prefs.getString("refresh_token", null)
 
         if (accessToken.isNullOrBlank()) {
-            val session = requestJson(
-                path = "/auth/v1/signup",
-                method = "POST",
-                body = "{}"
-            )
+            val session = requestJson(path = "/auth/v1/signup", method = "POST", body = "{}")
             accessToken = session.optString("access_token").takeIf { it.isNotBlank() }
                 ?: throw IllegalStateException("لم يرجع تسجيل الدخول رمز جلسة. راجع إعدادات Anonymous Sign-ins.")
             refreshToken = session.optString("refresh_token").takeIf { it.isNotBlank() }
@@ -141,6 +143,7 @@ private object SupabaseApi {
                 val home = teams.optJSONObject("home") ?: JSONObject()
                 val away = teams.optJSONObject("away") ?: JSONObject()
                 val status = fixture.optJSONObject("status") ?: JSONObject()
+                val kickoff = fixture.optString("date", "")
 
                 add(
                     MatchItem(
@@ -150,7 +153,8 @@ private object SupabaseApi {
                         away = away.optString("name", "الفريق الثاني"),
                         homeGoals = goals.opt("home")?.toString()?.takeUnless { it == "null" } ?: "—",
                         awayGoals = goals.opt("away")?.toString()?.takeUnless { it == "null" } ?: "—",
-                        time = formatKickoff(fixture.optString("date", "")),
+                        time = formatKickoff(kickoff),
+                        kickoffOrder = parseKickoffOrder(kickoff),
                         status = status.optString("short", "NS")
                     )
                 )
@@ -229,6 +233,14 @@ private object SupabaseApi {
             value.substringAfter("T", value).take(5)
         }
     }
+
+    private fun parseKickoffOrder(value: String): Long {
+        return try {
+            SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ssXXX", Locale.US).parse(value)?.time ?: Long.MAX_VALUE
+        } catch (_: Exception) {
+            Long.MAX_VALUE
+        }
+    }
 }
 
 @Composable
@@ -238,6 +250,8 @@ fun MatchesApp() {
     var loading by remember { mutableStateOf(true) }
     var error by remember { mutableStateOf<String?>(null) }
     var retryKey by remember { mutableIntStateOf(0) }
+    var searchOpen by remember { mutableStateOf(false) }
+    var searchText by remember { mutableStateOf("") }
     val context = LocalContext.current
     val selectedDate = remember(selectedDay) { dateForOffset(selectedDay - 1) }
 
@@ -256,48 +270,132 @@ fun MatchesApp() {
         }
     }
 
+    val filteredFixtures = fixtures.filter { match ->
+        searchText.isBlank() ||
+            match.home.contains(searchText.trim(), ignoreCase = true) ||
+            match.away.contains(searchText.trim(), ignoreCase = true) ||
+            match.league.contains(searchText.trim(), ignoreCase = true)
+    }
+    val leagueGroups = filteredFixtures
+        .groupBy { it.league }
+        .entries
+        .sortedBy { group -> group.value.minOfOrNull { it.kickoffOrder } ?: Long.MAX_VALUE }
+
     CompositionLocalProviderRtl {
         Surface(modifier = Modifier.fillMaxSize(), color = Navy) {
-            Column(modifier = Modifier.fillMaxSize().padding(16.dp)) {
-                Text("كورة لايف", color = Color.White, fontSize = 30.sp, fontWeight = FontWeight.Bold)
-                Text("مباريات كرة القدم لحظة بلحظة", color = Muted, fontSize = 14.sp)
-                Spacer(Modifier.height(20.dp))
+            Column(modifier = Modifier.fillMaxSize().padding(horizontal = 14.dp, vertical = 12.dp)) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column {
+                        Text("كورة لايف", color = GoldSoft, fontSize = 28.sp, fontWeight = FontWeight.ExtraBold)
+                        Text("كل المباريات.. وكل تفاصيلها", color = Muted, fontSize = 12.sp)
+                    }
+                    Surface(color = PanelLight, shape = RoundedCornerShape(12.dp)) {
+                        Text(
+                            "⚽ مباشر",
+                            color = GoldSoft,
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.Bold,
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 9.dp)
+                        )
+                    }
+                }
 
+                Spacer(Modifier.height(12.dp))
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Surface(
+                        onClick = {
+                            searchOpen = !searchOpen
+                            if (!searchOpen) searchText = ""
+                        },
+                        color = if (searchOpen) Gold else Panel,
+                        shape = RoundedCornerShape(10.dp)
+                    ) {
+                        Text(
+                            if (searchOpen) "إغلاق البحث" else "⌕ بحث",
+                            color = if (searchOpen) Navy else GoldSoft,
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 12.sp,
+                            modifier = Modifier.padding(horizontal = 13.dp, vertical = 11.dp)
+                        )
+                    }
+                    Text(
+                        "ترتيب حسب موعد البداية",
+                        color = Muted,
+                        fontSize = 11.sp,
+                        modifier = Modifier.weight(1f)
+                    )
+                }
+
+                if (searchOpen) {
+                    Spacer(Modifier.height(8.dp))
+                    OutlinedTextField(
+                        value = searchText,
+                        onValueChange = { searchText = it },
+                        modifier = Modifier.fillMaxWidth(),
+                        singleLine = true,
+                        placeholder = { Text("ابحث عن فريق أو دوري", color = Muted, fontSize = 13.sp) },
+                        colors = OutlinedTextFieldDefaults.colors(
+                            focusedTextColor = White,
+                            unfocusedTextColor = White,
+                            focusedBorderColor = Gold,
+                            unfocusedBorderColor = PanelLight,
+                            cursorColor = Gold
+                        ),
+                        shape = RoundedCornerShape(12.dp)
+                    )
+                }
+
+                Spacer(Modifier.height(12.dp))
                 Row(
                     modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    horizontalArrangement = Arrangement.spacedBy(7.dp)
                 ) {
                     (0..6).forEach { index ->
                         val selected = selectedDay == index
                         Surface(
                             onClick = { selectedDay = index },
-                            modifier = Modifier.width(72.dp),
-                            color = if (selected) Green else Panel,
-                            shape = RoundedCornerShape(12.dp)
+                            modifier = Modifier.width(68.dp),
+                            color = if (selected) Gold else Panel,
+                            shape = RoundedCornerShape(10.dp)
                         ) {
                             Box(
-                                modifier = Modifier.padding(vertical = 13.dp),
+                                modifier = Modifier.padding(vertical = 11.dp),
                                 contentAlignment = Alignment.Center
                             ) {
                                 Text(
                                     dayLabel(index - 1),
-                                    color = if (selected) Navy else Color.White,
+                                    color = if (selected) Navy else White,
                                     fontSize = 12.sp,
-                                    fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal
+                                    fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium
                                 )
                             }
                         }
                     }
                 }
 
-                Spacer(Modifier.height(20.dp))
-                Text(
-                    "مباريات ${dayLabel(selectedDay - 1)}",
-                    color = Color.White,
-                    fontSize = 20.sp,
-                    fontWeight = FontWeight.Bold
-                )
-                Spacer(Modifier.height(12.dp))
+                Spacer(Modifier.height(14.dp))
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        "مباريات ${dayLabel(selectedDay - 1)}",
+                        color = White,
+                        fontSize = 18.sp,
+                        fontWeight = FontWeight.Bold
+                    )
+                    Text("${filteredFixtures.size} مباراة", color = GoldSoft, fontSize = 11.sp)
+                }
+                Spacer(Modifier.height(8.dp))
 
                 when {
                     loading -> Box(
@@ -305,7 +403,7 @@ fun MatchesApp() {
                         contentAlignment = Alignment.Center
                     ) {
                         Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                            CircularProgressIndicator(color = Green)
+                            CircularProgressIndicator(color = Gold)
                             Spacer(Modifier.height(12.dp))
                             Text("جارٍ تحميل المباريات...", color = Muted)
                         }
@@ -316,47 +414,73 @@ fun MatchesApp() {
                         contentAlignment = Alignment.Center
                     ) {
                         Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                            Text("تعذر تحميل المباريات", color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                            Text("تعذر تحميل المباريات", color = White, fontSize = 18.sp, fontWeight = FontWeight.Bold)
                             Spacer(Modifier.height(8.dp))
                             Text(error ?: "", color = Muted, fontSize = 12.sp)
                             Spacer(Modifier.height(14.dp))
-                            Button(onClick = { retryKey++ }) {
-                                Text("إعادة المحاولة")
-                            }
+                            Button(onClick = { retryKey++ }) { Text("إعادة المحاولة") }
                         }
                     }
 
-                    fixtures.isEmpty() -> Box(
-                        modifier = Modifier.fillMaxWidth().weight(1f).background(Panel, RoundedCornerShape(18.dp)).padding(20.dp),
+                    filteredFixtures.isEmpty() -> Box(
+                        modifier = Modifier.fillMaxWidth().weight(1f).background(Panel, RoundedCornerShape(16.dp)).padding(18.dp),
                         contentAlignment = Alignment.Center
                     ) {
                         Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                            Text("⚽", fontSize = 42.sp)
-                            Spacer(Modifier.height(12.dp))
-                            Text("لا توجد مباريات في هذا اليوم", color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
-                            Spacer(Modifier.height(8.dp))
-                            Text("جرّب اختيار يوم آخر من شريط التواريخ.", color = Muted, fontSize = 13.sp)
+                            Text("⚽", fontSize = 38.sp)
+                            Spacer(Modifier.height(10.dp))
+                            Text(
+                                if (searchText.isNotBlank()) "لا توجد نتائج للبحث" else "لا توجد مباريات في هذا اليوم",
+                                color = White,
+                                fontSize = 16.sp,
+                                fontWeight = FontWeight.SemiBold
+                            )
+                            Spacer(Modifier.height(6.dp))
+                            Text("جرّب اختيار يوم آخر أو تغيير كلمة البحث.", color = Muted, fontSize = 12.sp)
                         }
                     }
 
                     else -> LazyColumn(
                         modifier = Modifier.fillMaxWidth().weight(1f),
-                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                        verticalArrangement = Arrangement.spacedBy(7.dp)
                     ) {
-                        items(fixtures, key = { it.id }) { match ->
-                            MatchCard(match)
+                        leagueGroups.forEach { group ->
+                            item(key = "league-${group.key}") {
+                                LeagueHeader(name = group.key, count = group.value.size)
+                            }
+                            items(
+                                items = group.value.sortedBy { it.kickoffOrder },
+                                key = { "match-${it.id}" }
+                            ) { match ->
+                                MatchCard(match)
+                            }
                         }
                     }
                 }
 
-                Spacer(Modifier.height(10.dp))
+                Spacer(Modifier.height(7.dp))
                 Text(
-                    if (error == null && !loading) "عدد المباريات: ${fixtures.size}" else "كورة لايف • الإصدار الأول",
+                    "كورة لايف  •  النسخة قيد التطوير",
                     color = Muted,
-                    fontSize = 11.sp
+                    fontSize = 10.sp,
+                    modifier = Modifier.align(Alignment.CenterHorizontally)
                 )
             }
         }
+    }
+}
+
+@Composable
+private fun LeagueHeader(name: String, count: Int) {
+    Row(
+        modifier = Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 2.dp)
+            .background(PanelLight, RoundedCornerShape(9.dp))
+            .padding(horizontal = 11.dp, vertical = 8.dp),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text(name, color = GoldSoft, fontSize = 12.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+        Text("$count مباراة", color = Muted, fontSize = 10.sp)
     }
 }
 
@@ -365,33 +489,51 @@ private fun MatchCard(match: MatchItem) {
     Surface(
         modifier = Modifier.fillMaxWidth(),
         color = Panel,
-        shape = RoundedCornerShape(16.dp)
+        shape = RoundedCornerShape(12.dp)
     ) {
-        Column(modifier = Modifier.padding(14.dp)) {
+        Column(modifier = Modifier.padding(horizontal = 10.dp, vertical = 9.dp)) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Text(match.league, color = Muted, fontSize = 11.sp, maxLines = 1)
-                Text(statusLabel(match.status), color = Green, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                Text(statusLabel(match.status), color = statusColor(match.status), fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                Text("وقت المباراة", color = Muted, fontSize = 9.sp)
             }
-            Spacer(Modifier.height(12.dp))
+            Spacer(Modifier.height(5.dp))
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween
+                horizontalArrangement = Arrangement.spacedBy(5.dp)
             ) {
-                Text(match.home, color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
-                Text(match.homeGoals, color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Bold)
-                Text("  -  ", color = Muted, fontSize = 16.sp)
-                Text(match.awayGoals, color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Bold)
-                Text(match.away, color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+                Column(
+                    modifier = Modifier.weight(1f),
+                    horizontalAlignment = Alignment.CenterHorizontally
+                ) {
+                    Text(match.home, color = White, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, maxLines = 2)
+                    Text(match.homeGoals, color = GoldSoft, fontSize = 18.sp, fontWeight = FontWeight.ExtraBold)
+                }
+                Column(
+                    modifier = Modifier.width(66.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally
+                ) {
+                    Text(match.time, color = Gold, fontSize = 14.sp, fontWeight = FontWeight.ExtraBold)
+                    Text("VS", color = Muted, fontSize = 9.sp, fontWeight = FontWeight.Bold)
+                }
+                Column(
+                    modifier = Modifier.weight(1f),
+                    horizontalAlignment = Alignment.CenterHorizontally
+                ) {
+                    Text(match.away, color = White, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, maxLines = 2)
+                    Text(match.awayGoals, color = GoldSoft, fontSize = 18.sp, fontWeight = FontWeight.ExtraBold)
+                }
             }
-            Spacer(Modifier.height(10.dp))
-            Text("موعد المباراة: ${match.time}", color = Muted, fontSize = 11.sp)
         }
     }
+}
+
+private fun statusColor(status: String): Color {
+    return if (status in listOf("1H", "2H", "HT", "ET", "P", "LIVE")) Gold else Muted
 }
 
 private fun dateForOffset(offset: Int): String {
