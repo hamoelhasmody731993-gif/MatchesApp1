@@ -53,7 +53,7 @@ fun MatchesApp() {
     CompositionLocalProviderRtl {
         Surface(modifier = Modifier.fillMaxSize(), color = Navy) {
             Column(modifier = Modifier.fillMaxSize().padding(18.dp)) {
-                Text("مباريات", color = Color.White, fontSize = 30.sp, fontWeight = FontWeight.Bold)
+                Text("كورة لايف", color = Color.White, fontSize = 30.sp, fontWeight = FontWeight.Bold)
                 Text("تابع أهم مباريات كرة القدم", color = Muted, fontSize = 14.sp)
                 Spacer(Modifier.height(24.dp))
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
