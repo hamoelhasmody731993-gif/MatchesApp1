@@ -477,7 +477,7 @@ fun MatchesApp() {
 @Composable
 private fun MatchDetailsScreen(match: MatchItem, onBack: () -> Unit) {
     Column(
-        modifier = Modifier.fillMaxWidth().weight(1f),
+        modifier = Modifier.fillMaxWidth(),
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
         Button(onClick = onBack) { Text("العودة للمباريات") }
