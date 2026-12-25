@@ -252,6 +252,7 @@ fun MatchesApp() {
     var retryKey by remember { mutableIntStateOf(0) }
     var searchOpen by remember { mutableStateOf(false) }
     var searchText by remember { mutableStateOf("") }
+    var selectedMatch by remember { mutableStateOf<MatchItem?>(null) }
     val context = LocalContext.current
     val selectedDate = remember(selectedDay) { dateForOffset(selectedDay - 1) }
 
@@ -398,6 +399,8 @@ fun MatchesApp() {
                 Spacer(Modifier.height(8.dp))
 
                 when {
+                    selectedMatch != null -> MatchDetailsScreen(match = selectedMatch!!, onBack = { selectedMatch = null })
+
                     loading -> Box(
                         modifier = Modifier.fillMaxWidth().weight(1f),
                         contentAlignment = Alignment.Center
@@ -452,7 +455,7 @@ fun MatchesApp() {
                                 items = group.value.sortedBy { it.kickoffOrder },
                                 key = { "match-${it.id}" }
                             ) { match ->
-                                MatchCard(match)
+                                MatchCard(match, onClick = { selectedMatch = match })
                             }
                         }
                     }
@@ -465,6 +468,51 @@ fun MatchesApp() {
                     fontSize = 10.sp,
                     modifier = Modifier.align(Alignment.CenterHorizontally)
                 )
+            }
+        }
+    }
+}
+
+
+@Composable
+private fun MatchDetailsScreen(match: MatchItem, onBack: () -> Unit) {
+    Column(
+        modifier = Modifier.fillMaxWidth().weight(1f),
+        verticalArrangement = Arrangement.spacedBy(14.dp)
+    ) {
+        Button(onClick = onBack) { Text("العودة للمباريات") }
+        Surface(color = Panel, shape = RoundedCornerShape(16.dp), modifier = Modifier.fillMaxWidth()) {
+            Column(
+                modifier = Modifier.padding(18.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                Text(match.league, color = GoldSoft, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                Text(statusLabel(match.status), color = statusColor(match.status), fontSize = 12.sp)
+                Text(match.time, color = Gold, fontSize = 16.sp, fontWeight = FontWeight.ExtraBold)
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceEvenly,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(match.home, color = White, fontSize = 16.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+                    Text("${match.homeGoals} - ${match.awayGoals}", color = GoldSoft, fontSize = 22.sp, fontWeight = FontWeight.ExtraBold)
+                    Text(match.away, color = White, fontSize = 16.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+                }
+            }
+        }
+        Surface(color = PanelLight, shape = RoundedCornerShape(14.dp), modifier = Modifier.fillMaxWidth()) {
+            Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("تفاصيل المباراة", color = GoldSoft, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                Text("رقم المباراة: ${match.id}", color = White, fontSize = 13.sp)
+                Text("الحالة: ${statusLabel(match.status)}", color = White, fontSize = 13.sp)
+                Text("المسابقة: ${match.league}", color = White, fontSize = 13.sp)
+            }
+        }
+        Surface(color = Panel, shape = RoundedCornerShape(14.dp), modifier = Modifier.fillMaxWidth()) {
+            Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text("الإحصائيات والتحليل", color = GoldSoft, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+                Text("نعمل حاليًا على ربط إحصائيات اللقاء والتشكيلات والاحتمالات بمصدر البيانات. لن نعرض أرقامًا تقديرية على أنها بيانات حقيقية.", color = Muted, fontSize = 12.sp)
             }
         }
     }
@@ -485,8 +533,9 @@ private fun LeagueHeader(name: String, count: Int) {
 }
 
 @Composable
-private fun MatchCard(match: MatchItem) {
+private fun MatchCard(match: MatchItem, onClick: () -> Unit) {
     Surface(
+        onClick = onClick,
         modifier = Modifier.fillMaxWidth(),
         color = Panel,
         shape = RoundedCornerShape(12.dp)
@@ -549,7 +598,36 @@ private val arabicLeagueNames = mapOf(
     "Africa Cup of Nations" to "كأس الأمم الأفريقية",
     "CAF Champions League" to "دوري أبطال أفريقيا",
     "CAF Confederation Cup" to "كأس الكونفدرالية الأفريقية",
-    "Friendlies" to "مباريات ودية"
+    "Friendlies" to "مباريات ودية",
+
+    "Championship" to "دوري البطولة الإنجليزية",
+    "League One" to "دوري الدرجة الأولى الإنجليزي",
+    "League Two" to "دوري الدرجة الثانية الإنجليزي",
+    "Eredivisie" to "الدوري الهولندي",
+    "Primeira Liga" to "الدوري البرتغالي",
+    "Liga Portugal" to "الدوري البرتغالي",
+    "Super Lig" to "الدوري التركي",
+    "Süper Lig" to "الدوري التركي",
+    "Pro League" to "الدوري السعودي",
+    "Saudi Pro League" to "الدوري السعودي",
+    "MLS" to "الدوري الأمريكي",
+    "Major League Soccer" to "الدوري الأمريكي",
+    "Copa del Rey" to "كأس ملك إسبانيا",
+    "FA Cup" to "كأس الاتحاد الإنجليزي",
+    "EFL Cup" to "كأس الرابطة الإنجليزية",
+    "Coppa Italia" to "كأس إيطاليا",
+    "DFB Pokal" to "كأس ألمانيا",
+    "Coupe de France" to "كأس فرنسا",
+    "AFC Champions League" to "دوري أبطال آسيا",
+    "AFC Champions League Elite" to "دوري أبطال آسيا للنخبة",
+    "Premier League - Russia" to "الدوري الروسي",
+    "Russian Premier League" to "الدوري الروسي",
+    "Brasileirao" to "الدوري البرازيلي",
+    "Serie A - Brazil" to "الدوري البرازيلي",
+    "Primera A" to "الدوري الكولومبي",
+    "Liga MX" to "الدوري المكسيكي",
+    "J1 League" to "الدوري الياباني",
+    "K League 1" to "الدوري الكوري الجنوبي",
 )
 
 private val arabicTeamNames = mapOf(
@@ -605,7 +683,111 @@ private val arabicTeamNames = mapOf(
     "Al Ahli" to "الأهلي السعودي",
     "Al-Ittihad" to "الاتحاد",
     "Al-Hilal" to "الهلال",
-    "Al-Nassr" to "النصر"
+    "Al-Nassr" to "النصر",
+
+    "West Ham" to "وست هام",
+    "West Ham United" to "وست هام يونايتد",
+    "Everton" to "إيفرتون",
+    "Brighton" to "برايتون",
+    "Brighton and Hove Albion" to "برايتون",
+    "Wolves" to "وولفرهامبتون",
+    "Wolverhampton Wanderers" to "وولفرهامبتون",
+    "Fulham" to "فولهام",
+    "Brentford" to "برينتفورد",
+    "Crystal Palace" to "كريستال بالاس",
+    "Nottingham Forest" to "نوتنجهام فورست",
+    "Leicester" to "ليستر سيتي",
+    "Leicester City" to "ليستر سيتي",
+    "Ipswich" to "إيبسويتش تاون",
+    "Bournemouth" to "بورنموث",
+    "Burnley" to "بيرنلي",
+    "Sunderland" to "سندرلاند",
+    "Espanyol" to "إسبانيول",
+    "Athletic Club" to "أتلتيك بلباو",
+    "Athletic Bilbao" to "أتلتيك بلباو",
+    "Real Sociedad" to "ريال سوسيداد",
+    "Villarreal" to "فياريال",
+    "Real Betis" to "ريال بيتيس",
+    "Celta Vigo" to "سيلتا فيجو",
+    "Getafe" to "خيتافي",
+    "Osasuna" to "أوساسونا",
+    "Mallorca" to "مايوركا",
+    "Las Palmas" to "لاس بالماس",
+    "Alaves" to "ألافيس",
+    "Alavés" to "ألافيس",
+    "Fiorentina" to "فيورنتينا",
+    "Atalanta" to "أتالانتا",
+    "Bologna" to "بولونيا",
+    "Torino" to "تورينو",
+    "Udinese" to "أودينيزي",
+    "Genoa" to "جنوى",
+    "Sassuolo" to "ساسولو",
+    "Cagliari" to "كالياري",
+    "Frosinone" to "فروسينوني",
+    "Werder Bremen" to "فيردر بريمن",
+    "Eintracht Frankfurt" to "آينتراخت فرانكفورت",
+    "Stuttgart" to "شتوتجارت",
+    "VfB Stuttgart" to "شتوتجارت",
+    "Wolfsburg" to "فولفسبورج",
+    "Freiburg" to "فرايبورج",
+    "Hoffenheim" to "هوفنهايم",
+    "Mainz" to "ماينز",
+    "Borussia Monchengladbach" to "بوروسيا مونشنجلادباخ",
+    "Borussia Mönchengladbach" to "بوروسيا مونشنجلادباخ",
+    "Schalke 04" to "شالكه",
+    "Hamburger SV" to "هامبورج",
+    "Lille" to "ليل",
+    "Nice" to "نيس",
+    "Rennes" to "رين",
+    "Lens" to "لانس",
+    "Lorient" to "لوريان",
+    "Nantes" to "نانت",
+    "Strasbourg" to "ستراسبورج",
+    "Toulouse" to "تولوز",
+    "Montpellier" to "مونبلييه",
+    "Reims" to "ريمس",
+    "Feyenoord" to "فينورد",
+    "Ajax" to "أياكس",
+    "PSV Eindhoven" to "آيندهوفن",
+    "Benfica" to "بنفيكا",
+    "Porto" to "بورتو",
+    "Sporting CP" to "سبورتنج لشبونة",
+    "Celtic" to "سيلتيك",
+    "Rangers" to "رينجرز",
+    "Galatasaray" to "غلطة سراي",
+    "Fenerbahce" to "فنربخشة",
+    "Fenerbahçe" to "فنربخشة",
+    "Besiktas" to "بشكتاش",
+    "Beşiktaş" to "بشكتاش",
+    "Al Shabab" to "الشباب السعودي",
+    "Al-Ettifaq" to "الاتفاق",
+    "Al-Taawoun" to "التعاون",
+    "Al-Fateh" to "الفتح",
+    "Al-Riyadh" to "الرياض",
+    "Al-Wehda" to "الوحدة",
+    "Al-Kholood" to "الخلود",
+    "Al-Qadsiah" to "القادسية",
+    "Al-Duhail" to "الدحيل",
+    "Al Sadd" to "السد",
+    "Al Ain" to "العين",
+    "Urawa Reds" to "أوراوا ريدز",
+    "Yokohama F. Marinos" to "يوكوهاما مارينوس",
+    "Inter Miami" to "إنتر ميامي",
+    "LA Galaxy" to "لوس أنجلوس جالاكسي",
+    "New York City" to "نيويورك سيتي",
+    "Flamengo" to "فلامنجو",
+    "Palmeiras" to "بالميراس",
+    "River Plate" to "ريفر بليت",
+    "Boca Juniors" to "بوكا جونيورز",
+    "Al Ahly Benghazi" to "الأهلي بنغازي",
+    "Wydad AC" to "الوداد",
+    "Raja Casablanca" to "الرجاء",
+    "Espérance de Tunis" to "الترجي التونسي",
+    "Esperance Tunis" to "الترجي التونسي",
+    "Mamelodi Sundowns" to "ماميلودي صن داونز",
+    "TP Mazembe" to "تي بي مازيمبي",
+    "Al Hilal Omdurman" to "الهلال السوداني",
+    "Al Merrikh" to "المريخ السوداني"
 )
 
 private fun arabicLeagueName(name: String): String =
