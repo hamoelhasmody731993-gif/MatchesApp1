@@ -295,7 +295,7 @@ fun MatchesApp() {
                     }
                     Surface(color = PanelLight, shape = RoundedCornerShape(12.dp)) {
                         Text(
-                            "⚽ مباشر",
+                            "⚽ متابعة المباريات",
                             color = GoldSoft,
                             fontSize = 12.sp,
                             fontWeight = FontWeight.Bold,
@@ -498,7 +498,7 @@ private fun MatchCard(match: MatchItem) {
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(statusLabel(match.status), color = statusColor(match.status), fontSize = 10.sp, fontWeight = FontWeight.Bold)
-                Text("وقت المباراة", color = Muted, fontSize = 9.sp)
+                Text("موعد اللقاء", color = Muted, fontSize = 9.sp)
             }
             Spacer(Modifier.height(5.dp))
             Row(
@@ -518,7 +518,7 @@ private fun MatchCard(match: MatchItem) {
                     horizontalAlignment = Alignment.CenterHorizontally
                 ) {
                     Text(match.time, color = Gold, fontSize = 14.sp, fontWeight = FontWeight.ExtraBold)
-                    Text("VS", color = Muted, fontSize = 9.sp, fontWeight = FontWeight.Bold)
+                    Text("ضد", color = Muted, fontSize = 9.sp, fontWeight = FontWeight.Bold)
                 }
                 Column(
                     modifier = Modifier.weight(1f),
@@ -555,17 +555,22 @@ private fun dayLabel(offset: Int): String {
 
 private fun statusLabel(status: String): String {
     return when (status) {
-        "NS" -> "لم تبدأ"
+        "TBD", "NS" -> "لم تبدأ"
         "1H" -> "الشوط الأول"
-        "HT" -> "استراحة"
+        "HT" -> "استراحة بين الشوطين"
         "2H" -> "الشوط الثاني"
         "ET" -> "وقت إضافي"
+        "BT" -> "استراحة الوقت الإضافي"
         "P" -> "ركلات ترجيح"
         "FT", "AET", "PEN" -> "انتهت"
         "LIVE" -> "مباشر"
+        "SUSP" -> "معلقة"
+        "INT" -> "متوقفة مؤقتًا"
         "PST" -> "مؤجلة"
         "CANC" -> "أُلغيت"
-        "ABD" -> "متوقفة"
+        "ABD" -> "أُوقفت"
+        "AWD" -> "فوز اعتباري"
+        "WO" -> "انسحاب"
         else -> status
     }
 }
