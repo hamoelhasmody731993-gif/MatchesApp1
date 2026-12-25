@@ -148,9 +148,9 @@ private object SupabaseApi {
                 add(
                     MatchItem(
                         id = fixture.optInt("id", index),
-                        league = league.optString("name", "بطولة غير محددة"),
-                        home = home.optString("name", "الفريق الأول"),
-                        away = away.optString("name", "الفريق الثاني"),
+                        league = arabicLeagueName(league.optString("name", "بطولة غير محددة")),
+                        home = arabicTeamName(home.optString("name", "الفريق الأول")),
+                        away = arabicTeamName(away.optString("name", "الفريق الثاني")),
                         homeGoals = goals.opt("home")?.toString()?.takeUnless { it == "null" } ?: "—",
                         awayGoals = goals.opt("away")?.toString()?.takeUnless { it == "null" } ?: "—",
                         time = formatKickoff(kickoff),
@@ -531,6 +531,88 @@ private fun MatchCard(match: MatchItem) {
         }
     }
 }
+
+private val arabicLeagueNames = mapOf(
+    "Premier League" to "الدوري الإنجليزي الممتاز",
+    "La Liga" to "الدوري الإسباني",
+    "Primera División" to "الدوري الإسباني",
+    "Serie A" to "الدوري الإيطالي",
+    "Bundesliga" to "الدوري الألماني",
+    "Ligue 1" to "الدوري الفرنسي",
+    "Egyptian Premier League" to "الدوري المصري الممتاز",
+    "Premier League - Egypt" to "الدوري المصري الممتاز",
+    "UEFA Champions League" to "دوري أبطال أوروبا",
+    "UEFA Europa League" to "الدوري الأوروبي",
+    "UEFA Conference League" to "دوري المؤتمر الأوروبي",
+    "FIFA World Cup" to "كأس العالم",
+    "World Cup" to "كأس العالم",
+    "Africa Cup of Nations" to "كأس الأمم الأفريقية",
+    "CAF Champions League" to "دوري أبطال أفريقيا",
+    "CAF Confederation Cup" to "كأس الكونفدرالية الأفريقية",
+    "Friendlies" to "مباريات ودية"
+)
+
+private val arabicTeamNames = mapOf(
+    "Manchester City" to "مانشستر سيتي",
+    "Manchester United" to "مانشستر يونايتد",
+    "Liverpool" to "ليفربول",
+    "Arsenal" to "أرسنال",
+    "Chelsea" to "تشيلسي",
+    "Tottenham" to "توتنهام",
+    "Tottenham Hotspur" to "توتنهام",
+    "Newcastle" to "نيوكاسل",
+    "Newcastle United" to "نيوكاسل",
+    "Aston Villa" to "أستون فيلا",
+    "Real Madrid" to "ريال مدريد",
+    "Barcelona" to "برشلونة",
+    "Atletico Madrid" to "أتلتيكو مدريد",
+    "Atletico" to "أتلتيكو مدريد",
+    "Girona" to "جيرونا",
+    "Sevilla" to "إشبيلية",
+    "Valencia" to "فالنسيا",
+    "Bayern Munich" to "بايرن ميونخ",
+    "Borussia Dortmund" to "بوروسيا دورتموند",
+    "Bayer Leverkusen" to "باير ليفركوزن",
+    "RB Leipzig" to "لايبزيج",
+    "Inter" to "إنتر ميلان",
+    "Inter Milan" to "إنتر ميلان",
+    "AC Milan" to "ميلان",
+    "Juventus" to "يوفنتوس",
+    "Napoli" to "نابولي",
+    "Roma" to "روما",
+    "Lazio" to "لاتسيو",
+    "Paris Saint Germain" to "باريس سان جيرمان",
+    "Paris Saint-Germain" to "باريس سان جيرمان",
+    "Marseille" to "مارسيليا",
+    "Monaco" to "موناكو",
+    "Lyon" to "ليون",
+    "Al Ahly" to "الأهلي",
+    "Al Ahly SC" to "الأهلي",
+    "Zamalek SC" to "الزمالك",
+    "Zamalek" to "الزمالك",
+    "Pyramids FC" to "بيراميدز",
+    "Pyramids" to "بيراميدز",
+    "Future FC" to "مودرن سبورت",
+    "Modern Sport FC" to "مودرن سبورت",
+    "Ismaily SC" to "الإسماعيلي",
+    "Al Masry" to "المصري",
+    "Ceramica Cleopatra" to "سيراميكا كليوباترا",
+    "Enppi" to "إنبي",
+    "Smouha SC" to "سموحة",
+    "Al Ittihad" to "الاتحاد",
+    "Al Hilal" to "الهلال",
+    "Al Nassr" to "النصر",
+    "Al Ahli" to "الأهلي السعودي",
+    "Al-Ittihad" to "الاتحاد",
+    "Al-Hilal" to "الهلال",
+    "Al-Nassr" to "النصر"
+)
+
+private fun arabicLeagueName(name: String): String =
+    arabicLeagueNames.entries.firstOrNull { it.key.equals(name.trim(), ignoreCase = true) }?.value ?: name
+
+private fun arabicTeamName(name: String): String =
+    arabicTeamNames.entries.firstOrNull { it.key.equals(name.trim(), ignoreCase = true) }?.value ?: name
 
 private fun statusColor(status: String): Color {
     return if (status in listOf("1H", "2H", "HT", "ET", "P", "LIVE")) Gold else Muted
