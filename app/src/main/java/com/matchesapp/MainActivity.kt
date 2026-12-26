@@ -67,6 +67,7 @@ private val Gold = Color(0xFFD6AD55)
 private val GoldSoft = Color(0xFFF0D58D)
 private val Muted = Color(0xFF9EACC0)
 private val White = Color(0xFFF7F8FA)
+private val LiveRed = Color(0xFFE53935)
 
 private data class MatchItem(
     val id: Int,
@@ -145,7 +146,13 @@ private object SupabaseApi {
                 val status = fixture.optJSONObject("status") ?: JSONObject()
                 val kickoff = fixture.optString("date", "")
 
-                val leagueName = arabicLeagueName(league.optString("name", ""), league.optString("country", ""))
+                val rawLeagueName = league.optString("name", "").trim()
+                val leagueCountry = league.optString("country", "").trim()
+                val leagueId = league.optInt("id", -1)
+                if (leagueCountry.equals("England", ignoreCase = true) &&
+                    rawLeagueName.equals("Premier League", ignoreCase = true) && leagueId != 39
+                ) continue
+                val leagueName = arabicLeagueName(rawLeagueName, leagueCountry)
                 if (!isFeaturedLeague(leagueName)) continue
 
                 add(
@@ -256,6 +263,7 @@ fun MatchesApp() {
     var searchOpen by remember { mutableStateOf(false) }
     var searchText by remember { mutableStateOf("") }
     var selectedMatch by remember { mutableStateOf<MatchItem?>(null) }
+    var showLiveOnly by remember { mutableStateOf(false) }
     val context = LocalContext.current
     val selectedDate = remember(selectedDay) { dateForOffset(selectedDay - 1) }
 
@@ -275,10 +283,12 @@ fun MatchesApp() {
     }
 
     val filteredFixtures = fixtures.filter { match ->
-        searchText.isBlank() ||
-            match.home.contains(searchText.trim(), ignoreCase = true) ||
-            match.away.contains(searchText.trim(), ignoreCase = true) ||
-            match.league.contains(searchText.trim(), ignoreCase = true)
+        (!showLiveOnly || isLiveStatus(match.status)) && (
+            searchText.isBlank() ||
+                match.home.contains(searchText.trim(), ignoreCase = true) ||
+                match.away.contains(searchText.trim(), ignoreCase = true) ||
+                match.league.contains(searchText.trim(), ignoreCase = true)
+        )
     }
     val leagueGroups = filteredFixtures
         .groupBy { it.league }
@@ -355,6 +365,24 @@ fun MatchesApp() {
                         ),
                         shape = RoundedCornerShape(12.dp)
                     )
+                }
+
+                Spacer(Modifier.height(10.dp))
+                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Surface(onClick = { showLiveOnly = !showLiveOnly }, color = if (showLiveOnly) LiveRed else Panel, shape = RoundedCornerShape(10.dp), modifier = Modifier.weight(1f)) {
+                        Row(modifier = Modifier.padding(horizontal = 12.dp, vertical = 11.dp), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
+                            Text("●", color = if (showLiveOnly) White else LiveRed, fontSize = 12.sp)
+                            Spacer(Modifier.width(7.dp))
+                            Text("مباشر", color = if (showLiveOnly) White else LiveRed, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                            Spacer(Modifier.width(6.dp))
+                            Text("(${fixtures.count { isLiveStatus(it.status) }})", color = if (showLiveOnly) White else Muted, fontSize = 11.sp)
+                        }
+                    }
+                    Surface(onClick = { showLiveOnly = false }, color = if (!showLiveOnly) Gold else Panel, shape = RoundedCornerShape(10.dp), modifier = Modifier.weight(1f)) {
+                        Box(modifier = Modifier.padding(vertical = 11.dp), contentAlignment = Alignment.Center) {
+                            Text("كل المباريات", color = if (!showLiveOnly) Navy else GoldSoft, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                        }
+                    }
                 }
 
                 Spacer(Modifier.height(12.dp))
@@ -549,7 +577,7 @@ private fun MatchCard(match: MatchItem, onClick: () -> Unit) {
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Text(statusLabel(match.status), color = statusColor(match.status), fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                Text(if (isLiveStatus(match.status)) "● مباشر • ${statusLabel(match.status)}" else statusLabel(match.status), color = statusColor(match.status), fontSize = 10.sp, fontWeight = FontWeight.Bold)
                 Text("موعد اللقاء", color = Muted, fontSize = 9.sp)
             }
             Spacer(Modifier.height(5.dp))
@@ -832,50 +860,20 @@ private fun arabicLeagueName(name: String, country: String = ""): String {
         return "الدوري البرازيلي"
     }
     return arabicLeagueNames.entries.firstOrNull { it.key.equals(cleanName, ignoreCase = true) }?.value
-        ?: transliterateToArabic(cleanName)
+        ?: cleanName
 }
 
 private fun arabicTeamName(name: String): String {
     val cleanName = name.trim()
     return arabicTeamNames.entries.firstOrNull { it.key.equals(cleanName, ignoreCase = true) }?.value
-        ?: transliterateToArabic(cleanName)
+        ?: cleanName
 }
 
-private fun transliterateToArabic(value: String): String {
-    if (value.isBlank() || value.none { it in 'A'..'Z' || it in 'a'..'z' }) return value
-    val pairs = listOf(
-        "sh" to "ش", "ch" to "تش", "th" to "ث", "ph" to "ف",
-        "kh" to "خ", "gh" to "غ", "zh" to "ژ", "ck" to "ك",
-        "oo" to "و", "ee" to "ي", "ou" to "و", "ow" to "او",
-        "qu" to "ك"
-    )
-    val letters = mapOf(
-        'a' to "ا", 'b' to "ب", 'c' to "ك", 'd' to "د", 'e' to "ي",
-        'f' to "ف", 'g' to "ج", 'h' to "ه", 'i' to "ي", 'j' to "ج",
-        'k' to "ك", 'l' to "ل", 'm' to "م", 'n' to "ن", 'o' to "و",
-        'p' to "ب", 'q' to "ك", 'r' to "ر", 's' to "س", 't' to "ت",
-        'u' to "و", 'v' to "ف", 'w' to "و", 'x' to "كس", 'y' to "ي", 'z' to "ز"
-    )
-    val lower = value.lowercase(Locale.ROOT)
-    val out = StringBuilder()
-    var i = 0
-    while (i < lower.length) {
-        val pair = pairs.firstOrNull { lower.startsWith(it.first, i) }
-        if (pair != null) {
-            out.append(pair.second)
-            i += pair.first.length
-        } else {
-            val ch = lower[i]
-            out.append(letters[ch] ?: ch.toString())
-            i++
-        }
-    }
-    return out.toString().replace(Regex("\\s+"), " ").trim()
-}
+private fun isLiveStatus(status: String): Boolean =
+    status in setOf("1H", "2H", "HT", "ET", "BT", "P", "LIVE")
 
-private fun statusColor(status: String): Color {
-    return if (status in listOf("1H", "2H", "HT", "ET", "P", "LIVE")) Gold else Muted
-}
+private fun statusColor(status: String): Color =
+    if (isLiveStatus(status)) LiveRed else Muted
 
 private fun dateForOffset(offset: Int): String {
     val calendar = Calendar.getInstance().apply { add(Calendar.DAY_OF_YEAR, offset) }
