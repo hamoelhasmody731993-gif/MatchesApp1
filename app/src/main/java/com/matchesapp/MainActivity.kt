@@ -87,7 +87,7 @@ private object SupabaseApi {
     // Never put API_FOOTBALL_KEY or a Supabase secret/service_role key in this app.
     private const val PUBLISHABLE_KEY = "sb_publishable_5y7vVWJtJq_rsto5AyKRAg_m7abGI0V"
 
-    fun getFixtures(context: Context, date: String): List<MatchItem> {
+    fun getFixtures(context: Context, date: String, liveOnly: Boolean = false): List<MatchItem> {
         val prefs = context.getSharedPreferences("koralive_session", Context.MODE_PRIVATE)
         var accessToken = prefs.getString("access_token", null)
         var refreshToken = prefs.getString("refresh_token", null)
@@ -101,7 +101,7 @@ private object SupabaseApi {
         }
 
         var result = request(
-            path = "/functions/v1/football-fixtures?date=$date",
+            path = if (liveOnly) "/functions/v1/football-fixtures?live=all" else "/functions/v1/football-fixtures?date=$date",
             method = "GET",
             bearer = accessToken
         )
@@ -267,12 +267,12 @@ fun MatchesApp() {
     val context = LocalContext.current
     val selectedDate = remember(selectedDay) { dateForOffset(selectedDay - 1) }
 
-    LaunchedEffect(selectedDate, retryKey) {
+    LaunchedEffect(selectedDate, retryKey, showLiveOnly) {
         loading = true
         error = null
         try {
             fixtures = withContext(Dispatchers.IO) {
-                SupabaseApi.getFixtures(context, selectedDate)
+                SupabaseApi.getFixtures(context, selectedDate, showLiveOnly)
             }
         } catch (exception: Exception) {
             error = exception.message ?: "حدث خطأ أثناء تحميل المباريات."
