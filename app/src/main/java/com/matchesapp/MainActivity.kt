@@ -145,7 +145,7 @@ private object SupabaseApi {
                 val status = fixture.optJSONObject("status") ?: JSONObject()
                 val kickoff = fixture.optString("date", "")
 
-                val leagueName = arabicLeagueName(league.optString("name", ""))
+                val leagueName = arabicLeagueName(league.optString("name", ""), league.optString("country", ""))
                 if (!isFeaturedLeague(leagueName)) continue
 
                 add(
@@ -826,11 +826,52 @@ private val featuredLeagues = setOf(
 private fun isFeaturedLeague(name: String): Boolean =
     name.trim() in featuredLeagues
 
-private fun arabicLeagueName(name: String): String =
-    arabicLeagueNames.entries.firstOrNull { it.key.equals(name.trim(), ignoreCase = true) }?.value ?: name
+private fun arabicLeagueName(name: String, country: String = ""): String {
+    val cleanName = name.trim()
+    if (cleanName.equals("Serie A", ignoreCase = true) && country.equals("Brazil", ignoreCase = true)) {
+        return "الدوري البرازيلي"
+    }
+    return arabicLeagueNames.entries.firstOrNull { it.key.equals(cleanName, ignoreCase = true) }?.value
+        ?: transliterateToArabic(cleanName)
+}
 
-private fun arabicTeamName(name: String): String =
-    arabicTeamNames.entries.firstOrNull { it.key.equals(name.trim(), ignoreCase = true) }?.value ?: name
+private fun arabicTeamName(name: String): String {
+    val cleanName = name.trim()
+    return arabicTeamNames.entries.firstOrNull { it.key.equals(cleanName, ignoreCase = true) }?.value
+        ?: transliterateToArabic(cleanName)
+}
+
+private fun transliterateToArabic(value: String): String {
+    if (value.isBlank() || value.none { it in 'A'..'Z' || it in 'a'..'z' }) return value
+    val pairs = listOf(
+        "sh" to "ش", "ch" to "تش", "th" to "ث", "ph" to "ف",
+        "kh" to "خ", "gh" to "غ", "zh" to "ژ", "ck" to "ك",
+        "oo" to "و", "ee" to "ي", "ou" to "و", "ow" to "او",
+        "qu" to "ك"
+    )
+    val letters = mapOf(
+        'a' to "ا", 'b' to "ب", 'c' to "ك", 'd' to "د", 'e' to "ي",
+        'f' to "ف", 'g' to "ج", 'h' to "ه", 'i' to "ي", 'j' to "ج",
+        'k' to "ك", 'l' to "ل", 'm' to "م", 'n' to "ن", 'o' to "و",
+        'p' to "ب", 'q' to "ك", 'r' to "ر", 's' to "س", 't' to "ت",
+        'u' to "و", 'v' to "ف", 'w' to "و", 'x' to "كس", 'y' to "ي", 'z' to "ز"
+    )
+    val lower = value.lowercase(Locale.ROOT)
+    val out = StringBuilder()
+    var i = 0
+    while (i < lower.length) {
+        val pair = pairs.firstOrNull { lower.startsWith(it.first, i) }
+        if (pair != null) {
+            out.append(pair.second)
+            i += pair.first.length
+        } else {
+            val ch = lower[i]
+            out.append(letters[ch] ?: ch.toString())
+            i++
+        }
+    }
+    return out.toString().replace(Regex("\\s+"), " ").trim()
+}
 
 private fun statusColor(status: String): Color {
     return if (status in listOf("1H", "2H", "HT", "ET", "P", "LIVE")) Gold else Muted
