@@ -145,10 +145,13 @@ private object SupabaseApi {
                 val status = fixture.optJSONObject("status") ?: JSONObject()
                 val kickoff = fixture.optString("date", "")
 
+                val leagueName = arabicLeagueName(league.optString("name", ""))
+                if (!isFeaturedLeague(leagueName)) continue
+
                 add(
                     MatchItem(
                         id = fixture.optInt("id", index),
-                        league = arabicLeagueName(league.optString("name", "بطولة غير محددة")),
+                        league = leagueName,
                         home = arabicTeamName(home.optString("name", "الفريق الأول")),
                         away = arabicTeamName(away.optString("name", "الفريق الثاني")),
                         homeGoals = goals.opt("home")?.toString()?.takeUnless { it == "null" } ?: "—",
@@ -789,6 +792,39 @@ private val arabicTeamNames = mapOf(
     "Al Hilal Omdurman" to "الهلال السوداني",
     "Al Merrikh" to "المريخ السوداني"
 )
+
+private val featuredLeagues = setOf(
+    "الدوري الإنجليزي الممتاز",
+    "الدوري الإسباني",
+    "الدوري الإيطالي",
+    "الدوري الألماني",
+    "الدوري الفرنسي",
+    "الدوري المصري الممتاز",
+    "الدوري السعودي",
+    "دوري أبطال أوروبا",
+    "الدوري الأوروبي",
+    "دوري المؤتمر الأوروبي",
+    "كأس العالم",
+    "كأس الأمم الأفريقية",
+    "دوري أبطال أفريقيا",
+    "كأس الكونفدرالية الأفريقية",
+    "الدوري الهولندي",
+    "الدوري البرتغالي",
+    "الدوري التركي",
+    "الدوري الأمريكي",
+    "كأس ملك إسبانيا",
+    "كأس الاتحاد الإنجليزي",
+    "كأس الرابطة الإنجليزية",
+    "كأس إيطاليا",
+    "كأس ألمانيا",
+    "كأس فرنسا",
+    "دوري أبطال آسيا",
+    "دوري أبطال آسيا للنخبة",
+    "الدوري البرازيلي"
+)
+
+private fun isFeaturedLeague(name: String): Boolean =
+    name.trim() in featuredLeagues
 
 private fun arabicLeagueName(name: String): String =
     arabicLeagueNames.entries.firstOrNull { it.key.equals(name.trim(), ignoreCase = true) }?.value ?: name
